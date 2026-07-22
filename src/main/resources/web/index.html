@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FIX Trading Engine & Agentic Session Supervisor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #090d16;
+            --card-bg: rgba(15, 23, 42, 0.75);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --accent-blue: #3b82f6;
+            --accent-purple: #8b5cf6;
+            --bid-green: #10b981;
+            --bid-bg: rgba(16, 185, 129, 0.15);
+            --ask-red: #ef4444;
+            --ask-bg: rgba(239, 68, 68, 0.15);
+            --warning-amber: #f59e0b;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+            --font-main: 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-primary);
+            font-family: var(--font-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(59, 130, 246, 0.12) 0px, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(139, 92, 246, 0.1) 0px, transparent 50%),
+                radial-gradient(at 50% 50%, rgba(16, 185, 129, 0.05) 0px, transparent 50%);
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.1rem 2rem;
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .brand-logo {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 1.3rem;
+            box-shadow: 0 4px 14px rgba(139, 92, 246, 0.35);
+        }
+
+        .brand-title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+        }
+
+        .header-badges {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            background: rgba(16, 185, 129, 0.1);
+            color: var(--bid-green);
+            padding: 0.4rem 0.8rem;
+            border-radius: 20px;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            font-weight: 600;
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            background-color: var(--bid-green);
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+            70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+            100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+        }
+
+        .dashboard-container {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            padding: 1.5rem 2rem;
+            flex: 1;
+        }
+
+        .grid-2col {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 1.5rem;
+        }
+
+        .card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            padding: 1.25rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            padding-bottom: 0.75rem;
+        }
+
+        .card-title {
+            font-size: 0.95rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        /* AGENT PANEL STYLES */
+        .agent-card {
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            background: linear-gradient(180deg, rgba(139, 92, 246, 0.07) 0%, rgba(15, 23, 42, 0.8) 100%);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        }
+
+        .mode-toggle-group {
+            display: flex;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 3px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .mode-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            padding: 0.35rem 0.85rem;
+            font-size: 0.8rem;
+            font-weight: 700;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .mode-btn.active.auto {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+        }
+
+        .mode-btn.active.manual {
+            background: linear-gradient(135deg, #f59e0b, #d97706);
+            color: white;
+            box-shadow: 0 2px 8px rgba(245, 158, 11, 0.3);
+        }
+
+        .sim-toolbar {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 0.75rem;
+            border-radius: 10px;
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-sim-mismatch {
+            background: linear-gradient(135deg, #f59e0b, #b45309);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .btn-sim-mismatch:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(245, 158, 11, 0.35);
+        }
+
+        .btn-sim-drop {
+            background: linear-gradient(135deg, #ef4444, #b91c1c);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.25);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .btn-sim-drop:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(239, 68, 68, 0.35);
+        }
+
+        .agent-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .session-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+        }
+
+        .session-table th {
+            text-align: left;
+            padding: 0.5rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .session-table td {
+            padding: 0.55rem 0.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .badge-healthy {
+            background: rgba(16, 185, 129, 0.15);
+            color: #34d399;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .badge-pending {
+            background: rgba(245, 158, 11, 0.2);
+            color: #fbbf24;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            animation: pulse 1.5s infinite;
+        }
+
+        .badge-disconnected {
+            background: rgba(239, 68, 68, 0.2);
+            color: #f87171;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .incident-card {
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid rgba(245, 158, 11, 0.3);
+            border-radius: 8px;
+            padding: 0.85rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .incident-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .btn-approve-fix {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+            transition: all 0.15s ease;
+        }
+
+        .btn-approve-fix:hover {
+            transform: scale(1.02);
+            box-shadow: 0 6px 16px rgba(16, 185, 129, 0.4);
+        }
+
+        .log-terminal {
+            background: rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.75rem;
+            font-family: var(--font-mono);
+            font-size: 0.78rem;
+            max-height: 180px;
+            overflow-y: auto;
+            color: #a7f3d0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        /* TRADING ENGINE STYLES */
+        .symbol-selector {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .symbol-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            padding: 0.35rem 0.75rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 600;
+            transition: all 0.2s ease;
+        }
+
+        .symbol-btn.active, .symbol-btn:hover {
+            background: var(--accent-blue);
+            color: white;
+            border-color: var(--accent-blue);
+        }
+
+        .orderbook-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            flex: 1;
+        }
+
+        .depth-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+        }
+
+        .depth-table th {
+            text-align: right;
+            padding: 0.4rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .depth-table th:first-child { text-align: left; }
+
+        .depth-table td {
+            padding: 0.35rem 0.4rem;
+            text-align: right;
+        }
+
+        .depth-table td:first-child { text-align: left; }
+
+        .bid-price { color: var(--bid-green); font-weight: 600; }
+        .ask-price { color: var(--ask-red); font-weight: 600; }
+
+        .order-form {
+            display: flex;
+            flex-direction: column;
+            gap: 0.85rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+        }
+
+        .form-group label {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .form-control {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.6rem 0.8rem;
+            color: white;
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .form-control:focus {
+            border-color: var(--accent-blue);
+        }
+
+        .side-toggle {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.5rem;
+        }
+
+        .side-btn {
+            padding: 0.55rem;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-weight: 700;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-secondary);
+            transition: all 0.2s;
+        }
+
+        .side-btn.buy.active {
+            background: var(--bid-green);
+            color: white;
+            border-color: var(--bid-green);
+        }
+
+        .side-btn.sell.active {
+            background: var(--ask-red);
+            color: white;
+            border-color: var(--ask-red);
+        }
+
+        .submit-btn {
+            background: linear-gradient(135deg, #3b82f6, #2563eb);
+            border: none;
+            color: white;
+            padding: 0.75rem;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(37, 99, 235, 0.3);
+            transition: transform 0.1s, opacity 0.2s;
+        }
+
+        .submit-btn:active {
+            transform: scale(0.98);
+        }
+
+        .trades-container {
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .trade-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.35rem 0.4rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="brand">
+        <div class="brand-logo">🤖</div>
+        <div>
+            <div class="brand-title">FIX Trading Engine & Agentic Supervisor</div>
+            <div style="font-size: 0.75rem; color: var(--text-secondary);">Real-Time FIX Monitoring, Diagnostics & Autonomous Self-Healing</div>
+        </div>
+    </div>
+    <div class="header-badges">
+        <div class="status-badge" id="agentBadge">
+            <div class="pulse-dot"></div>
+            <span id="agentBadgeText">Agent: AUTO HEAL ACTIVE</span>
+        </div>
+        <div class="status-badge">
+            <div class="pulse-dot"></div>
+            <span>FIX Acceptor Port :9876</span>
+        </div>
+    </div>
+</header>
+
+<div class="dashboard-container">
+
+    <!-- AGENTIC SESSION SUPERVISOR PANEL -->
+    <div class="card agent-card">
+        <div class="card-header">
+            <span class="card-title">🤖 Agentic FIX Session Supervisor & Diagnostics Engine</span>
+            
+            <div style="display: flex; align-items: center; gap: 1rem;">
+                <span style="font-size: 0.8rem; color: var(--text-secondary); font-weight: 600;">Operational Mode:</span>
+                <div class="mode-toggle-group">
+                    <button id="btnAutoMode" class="mode-btn active auto" onclick="setAgentMode('AUTOMATIC')">⚡ AUTOMATIC</button>
+                    <button id="btnManualMode" class="mode-btn manual" onclick="setAgentMode('MANUAL_APPROVAL')">👤 MANUAL APPROVAL</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Synthetic Issue Generator Controls -->
+        <div class="sim-toolbar">
+            <span style="font-size: 0.8rem; font-weight: 700; color: var(--text-primary);">Synthetic Error Generator:</span>
+            <button class="btn-sim-mismatch" onclick="simulateMismatch()">
+                ⚡ Synthetic Sequence Mismatch
+            </button>
+            <button class="btn-sim-drop" onclick="simulateDrop()">
+                🔌 Synthetic Network Drop
+            </button>
+            <span style="font-size: 0.75rem; color: var(--text-secondary); margin-left: auto;">
+                (Use controls to generate synthetic session issues & test manual approval / auto-healing)
+            </span>
+        </div>
+
+        <div class="agent-grid">
+            <!-- Session Health Table -->
+            <div>
+                <h4 style="font-size: 0.85rem; color: var(--accent-purple); margin-bottom: 0.5rem; text-transform: uppercase; font-weight: 700;">Live FIX Session State & Sequence Tracker</h4>
+                <table class="session-table">
+                    <thead>
+                        <tr>
+                            <th>Session ID</th>
+                            <th>SenderSeq</th>
+                            <th>TargetSeq</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sessionTableBody">
+                        <tr><td colspan="4" style="text-align: center; color: var(--text-secondary);">Scanning active FIX sessions...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Active Incidents & Diagnostic Feed -->
+            <div>
+                <h4 style="font-size: 0.85rem; color: var(--warning-amber); margin-bottom: 0.5rem; text-transform: uppercase; font-weight: 700;">Incidents & Self-Healing Action Feed</h4>
+                <div id="incidentsContainer">
+                    <div style="text-align: center; color: var(--text-secondary); padding: 0.75rem; font-size: 0.85rem;">No active incidents. Session sequence numbers are aligned.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Live Agent Event Terminal -->
+        <div>
+            <div style="font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.35rem;">AGENT LOG STREAM</div>
+            <div class="log-terminal" id="logTerminal">
+                <div>[SYSTEM] Agentic FIX Session Supervisor ready. Monitoring session stores...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TRADING ENGINE & ORDER BOOK PANEL -->
+    <div class="grid-2col">
+        <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Order Book Depth</span>
+                    <div class="symbol-selector" id="symbolSelector">
+                        <button class="symbol-btn active" onclick="selectSymbol('AAPL')">AAPL</button>
+                        <button class="symbol-btn" onclick="selectSymbol('GOOGL')">GOOGL</button>
+                        <button class="symbol-btn" onclick="selectSymbol('MSFT')">MSFT</button>
+                        <button class="symbol-btn" onclick="selectSymbol('BTC/USD')">BTC/USD</button>
+                    </div>
+                </div>
+
+                <div class="orderbook-grid">
+                    <div>
+                        <h4 style="color: var(--bid-green); margin-bottom: 0.4rem; font-size: 0.8rem; text-transform: uppercase;">Bids (BUY)</h4>
+                        <table class="depth-table">
+                            <thead>
+                                <tr>
+                                    <th>Orders</th>
+                                    <th>Qty</th>
+                                    <th>Price</th>
+                                </tr>
+                            </thead>
+                            <tbody id="bidsBody">
+                                <tr><td colspan="3" style="text-align: center; color: var(--text-secondary);">No active bids</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div>
+                        <h4 style="color: var(--ask-red); margin-bottom: 0.4rem; font-size: 0.8rem; text-transform: uppercase;">Asks (SELL)</h4>
+                        <table class="depth-table">
+                            <thead>
+                                <tr>
+                                    <th>Price</th>
+                                    <th>Qty</th>
+                                    <th>Orders</th>
+                                </tr>
+                            </thead>
+                            <tbody id="asksBody">
+                                <tr><td colspan="3" style="text-align: center; color: var(--text-secondary);">No active asks</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Trades -->
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">Recent Trade Executions</span>
+                </div>
+                <div class="trades-container" id="tradesContainer">
+                    <div style="text-align: center; color: var(--text-secondary); padding: 0.75rem;">No trade executions recorded yet</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Order Form -->
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">Order Entry</span>
+            </div>
+
+            <form class="order-form" onsubmit="submitWebOrder(event)">
+                <div class="form-group">
+                    <label>Symbol</label>
+                    <input type="text" id="orderSymbol" class="form-control" value="AAPL" readonly>
+                </div>
+
+                <div class="form-group">
+                    <label>Side</label>
+                    <div class="side-toggle">
+                        <button type="button" class="side-btn buy active" id="buyBtn" onclick="setSide('BUY')">BUY</button>
+                        <button type="button" class="side-btn sell" id="sellBtn" onclick="setSide('SELL')">SELL</button>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Order Type</label>
+                    <select id="orderType" class="form-control" onchange="togglePriceInput()">
+                        <option value="LIMIT">LIMIT</option>
+                        <option value="MARKET">MARKET</option>
+                    </select>
+                </div>
+
+                <div class="form-group" id="priceGroup">
+                    <label>Price ($)</label>
+                    <input type="number" step="0.01" id="orderPrice" class="form-control" value="150.00" required>
+                </div>
+
+                <div class="form-group">
+                    <label>Quantity</label>
+                    <input type="number" step="1" id="orderQty" class="form-control" value="100" required>
+                </div>
+
+                <button type="submit" class="submit-btn" id="submitOrderBtn">Place Buy Order</button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentSymbol = 'AAPL';
+    let currentSide = 'BUY';
+    let currentAgentMode = 'AUTOMATIC';
+
+    function selectSymbol(sym) {
+        currentSymbol = sym;
+        document.getElementById('orderSymbol').value = sym;
+        document.querySelectorAll('.symbol-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.innerText === sym);
+        });
+        fetchData();
+    }
+
+    function setSide(side) {
+        currentSide = side;
+        document.getElementById('buyBtn').classList.toggle('active', side === 'BUY');
+        document.getElementById('sellBtn').classList.toggle('active', side === 'SELL');
+        const submitBtn = document.getElementById('submitOrderBtn');
+        submitBtn.innerText = `Place ${side} Order`;
+        submitBtn.style.background = side === 'BUY' 
+            ? 'linear-gradient(135deg, #10b981, #059669)' 
+            : 'linear-gradient(135deg, #ef4444, #dc2626)';
+    }
+
+    function togglePriceInput() {
+        const type = document.getElementById('orderType').value;
+        const priceGroup = document.getElementById('priceGroup');
+        priceGroup.style.display = type === 'MARKET' ? 'none' : 'flex';
+    }
+
+    async function setAgentMode(mode) {
+        try {
+            const res = await fetch('/api/agent/mode', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mode: mode })
+            });
+            const data = await res.json();
+            if (data.success) {
+                currentAgentMode = data.currentMode;
+                updateModeUI();
+                fetchAgentData();
+            }
+        } catch (e) {
+            console.error('Failed to change agent mode:', e);
+        }
+    }
+
+    function updateModeUI() {
+        const autoBtn = document.getElementById('btnAutoMode');
+        const manualBtn = document.getElementById('btnManualMode');
+        const badgeText = document.getElementById('agentBadgeText');
+
+        if (currentAgentMode === 'AUTOMATIC') {
+            autoBtn.className = 'mode-btn active auto';
+            manualBtn.className = 'mode-btn manual';
+            badgeText.innerText = 'Agent: AUTO HEAL ACTIVE';
+        } else {
+            autoBtn.className = 'mode-btn auto';
+            manualBtn.className = 'mode-btn active manual';
+            badgeText.innerText = 'Agent: MANUAL APPROVAL MODE';
+        }
+    }
+
+    async function simulateMismatch() {
+        try {
+            const res = await fetch('/api/agent/simulate-mismatch', { method: 'POST' });
+            const data = await res.json();
+            fetchAgentData();
+        } catch (e) {
+            alert('Simulation error: ' + e);
+        }
+    }
+
+    async function simulateDrop() {
+        try {
+            const res = await fetch('/api/agent/simulate-network-drop', { method: 'POST' });
+            const data = await res.json();
+            fetchAgentData();
+        } catch (e) {
+            alert('Simulation error: ' + e);
+        }
+    }
+
+    async function approveFix(incidentId) {
+        try {
+            const res = await fetch('/api/agent/approve-fix', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ incidentId: incidentId })
+            });
+            const data = await res.json();
+            fetchAgentData();
+        } catch (e) {
+            alert('Failed to approve fix: ' + e);
+        }
+    }
+
+    async function fetchAgentData() {
+        try {
+            const res = await fetch('/api/agent/sessions');
+            const data = await res.json();
+
+            currentAgentMode = data.mode;
+            updateModeUI();
+
+            renderSessions(data.sessions || []);
+            renderIncidents(data.incidents || []);
+            renderLogs(data.logs || []);
+        } catch (e) {
+            console.error('Error fetching agent data:', e);
+        }
+    }
+
+    function renderSessions(sessions) {
+        const tbody = document.getElementById('sessionTableBody');
+        if (sessions.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--text-secondary);">No active sessions connected</td></tr>';
+            return;
+        }
+        tbody.innerHTML = sessions.map(s => {
+            let badgeClass = 'badge-healthy';
+            if (s.healthStatus === 'PENDING_APPROVAL') badgeClass = 'badge-pending';
+            else if (s.healthStatus === 'DISCONNECTED') badgeClass = 'badge-disconnected';
+
+            return `
+                <tr>
+                    <td style="font-weight:600; color: #e2e8f0;">${s.sessionId}</td>
+                    <td>${s.expectedSenderSeqNum}</td>
+                    <td>${s.expectedTargetSeqNum}</td>
+                    <td><span class="${badgeClass}">${s.healthStatus}</span></td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function renderIncidents(incidents) {
+        const container = document.getElementById('incidentsContainer');
+        if (!incidents || incidents.length === 0) {
+            container.innerHTML = '<div style="text-align: center; color: var(--text-secondary); padding: 0.75rem; font-size: 0.85rem;">No active incidents. Sequence numbers aligned.</div>';
+            return;
+        }
+
+        container.innerHTML = incidents.slice(0, 3).map(inc => {
+            const isPending = inc.status === 'PENDING_APPROVAL';
+            return `
+                <div class="incident-card" style="border-color: ${isPending ? '#f59e0b' : 'rgba(255,255,255,0.1)'}">
+                    <div class="incident-header">
+                        <span style="font-weight: 700; font-size: 0.82rem; color: #f1f5f9;">${inc.id} [${inc.cause}]</span>
+                        <span class="${isPending ? 'badge-pending' : 'badge-healthy'}">${inc.status}</span>
+                    </div>
+                    <div style="font-size: 0.78rem; color: #cbd5e1;">${inc.diagnosticDetails}</div>
+                    <div style="font-size: 0.75rem; color: #94a3b8; font-style: italic;">Proposed Fix: ${inc.proposedFix}</div>
+                    ${isPending ? `
+                        <div style="margin-top: 0.35rem;">
+                            <button class="btn-approve-fix" onclick="approveFix('${inc.id}')">
+                                ✅ Approve & Execute Self-Healing Fix
+                            </button>
+                        </div>
+                    ` : ''}
+                </div>
+            `;
+        }).join('');
+    }
+
+    function renderLogs(logs) {
+        const terminal = document.getElementById('logTerminal');
+        if (!logs || logs.length === 0) return;
+        terminal.innerHTML = logs.map(l => `<div>${l}</div>`).join('');
+        terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    async function fetchData() {
+        try {
+            const obRes = await fetch('/api/orderbook');
+            const obData = await obRes.json();
+            const book = obData[currentSymbol] || { bids: [], asks: [] };
+
+            renderBids(book.bids || []);
+            renderAsks(book.asks || []);
+
+            const trRes = await fetch('/api/trades');
+            const trData = await trRes.json();
+            renderTrades(trData);
+        } catch (e) {
+            console.error('Fetch error:', e);
+        }
+    }
+
+    function renderBids(bids) {
+        const tbody = document.getElementById('bidsBody');
+        if (bids.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; color: var(--text-secondary);">No active bids</td></tr>';
+            return;
+        }
+        tbody.innerHTML = bids.map(b => `
+            <tr>
+                <td>${b.orders}</td>
+                <td>${b.quantity}</td>
+                <td class="bid-price">$${b.price.toFixed(2)}</td>
+            </tr>
+        `).join('');
+    }
+
+    function renderAsks(asks) {
+        const tbody = document.getElementById('asksBody');
+        if (asks.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="3" style="text-align: center; color: var(--text-secondary);">No active asks</td></tr>';
+            return;
+        }
+        tbody.innerHTML = asks.map(a => `
+            <tr>
+                <td class="ask-price">$${a.price.toFixed(2)}</td>
+                <td>${a.quantity}</td>
+                <td>${a.orders}</td>
+            </tr>
+        `).join('');
+    }
+
+    function renderTrades(trades) {
+        const container = document.getElementById('tradesContainer');
+        if (!trades || trades.length === 0) {
+            container.innerHTML = '<div style="text-align: center; color: var(--text-secondary); padding: 0.75rem;">No trade executions recorded yet</div>';
+            return;
+        }
+        container.innerHTML = trades.map(t => {
+            const timeStr = new Date(t.timestamp).toLocaleTimeString();
+            return `
+                <div class="trade-row">
+                    <span style="color: var(--text-secondary);">${timeStr}</span>
+                    <span style="font-weight:600;">${t.symbol}</span>
+                    <span style="color: var(--bid-green);">$${t.price.toFixed(2)}</span>
+                    <span>${t.quantity} shares</span>
+                    <span style="color: var(--text-secondary); font-size: 0.75rem;">${t.execId}</span>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function submitWebOrder(e) {
+        e.preventDefault();
+        const payload = {
+            symbol: currentSymbol,
+            side: currentSide,
+            ordType: document.getElementById('orderType').value,
+            price: parseFloat(document.getElementById('orderPrice').value),
+            quantity: parseFloat(document.getElementById('orderQty').value)
+        };
+
+        try {
+            const res = await fetch('/api/order', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (data.success) {
+                fetchData();
+            }
+        } catch (e) {
+            alert('Failed to submit order: ' + e);
+        }
+    }
+
+    setInterval(fetchData, 1000);
+    setInterval(fetchAgentData, 1000);
+    fetchData();
+    fetchAgentData();
+</script>
+</body>
+</html>
